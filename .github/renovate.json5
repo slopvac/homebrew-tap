@@ -1,0 +1,80 @@
+// Renovate config. This repo has no dependencies yet (README only), so the config only makes sure the first
+// workflow that lands is covered. The tap formulas are written by the slopvac release (cargo-dist): Renovate
+// does not update them, because a version-only edit would leave the formula sha256 stale.
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Asia/Dubai",
+  "schedule": [
+    "before 6am on Monday"
+  ],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "internalChecksFilter": "strict",
+  "minimumReleaseAge": "3 days",
+  "rangeStrategy": "update-lockfile",
+  "labels": [
+    "dependencies"
+  ],
+  "vulnerabilityAlerts": {
+    "labels": [
+      "security"
+    ],
+    "minimumReleaseAge": null
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on the first day of the month"
+    ],
+    "automerge": true,
+    "minimumReleaseAge": null
+  },
+  "packageRules": [
+    {
+      "description": "GitHub Actions minor, patch, digest and pin updates in one PR",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Automerge digest and pin updates once CI passes",
+      "matchUpdateTypes": [
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Major updates wait for approval on the Dependency Dashboard, then open their own PR and carry a label",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "labels": [
+        "dependencies",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "homebrew": {
+    "enabled": false
+  }
+}
