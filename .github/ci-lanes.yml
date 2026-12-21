@@ -1,5 +1,5 @@
 # Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md).
-# A lane name is a job id in ci.yml. Routing: every job runs on ubuntu-latest, tap-test on macos-latest.
+# A lane name is a job id in ci.yml. Routing: every job runs on ubuntu-latest, tap-test and tap-test-all on macos-latest.
 lanes:
   lint: {class: light}
   supply-chain: {class: light}
@@ -7,9 +7,16 @@ lanes:
   secrets-scan: {class: hosted}
   # brew needs macOS. The block checks only .rb files under Formula/ (tap-dir), a rename counts on both
   # sides, so a pull request that touches none skips the macOS job. The merge queue forces it (below).
+  # A pull request audits the changed formulas only.
   tap-test:
     class: hosted
     paths: ["Formula/**/*.rb"]
+  # A pull request that changes this file or a workflow changes how every formula is audited, so it audits
+  # all of them. Only pull requests: the other events already audit every formula in tap-test.
+  tap-test-all:
+    class: hosted
+    events: [pull_request]
+    paths: [".github/ci-lanes.yml", ".github/workflows/*.yml"]
 # Setting force replaces v3's default (push, schedule and workflow_dispatch run every lane), so those
 # are listed again. A merge group runs every lane: the queue commit is what lands on main.
 force:

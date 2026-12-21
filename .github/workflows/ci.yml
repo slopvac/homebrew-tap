@@ -1,6 +1,6 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Every Linux job runs on ubuntu-latest; tap-test runs on macos-latest (brew). ci-gate / verdict is
+# Every Linux job runs on ubuntu-latest; tap-test and tap-test-all run on macos-latest (brew). ci-gate / verdict is
 # the one check a ruleset should require, on pull requests and in the merge queue.
 name: CI
 
@@ -45,6 +45,17 @@ jobs:
       # A pull request checks the changed formulas; the merge queue and every other event check them all.
       changed-only: ${{ github.event_name == 'pull_request' }}
 
+  # A pull request that changes ci-lanes.yml or a workflow audits every formula, not only the changed ones.
+  tap-test-all:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test-all'] }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
+    permissions:
+      contents: read
+    with:
+      kind: formula
+      changed-only: false
+
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
@@ -82,7 +93,7 @@ jobs:
 
   ci-gate:
     if: ${{ always() }}
-    needs: [plan, tap-test, lint, supply-chain, security, secrets-scan]
+    needs: [plan, tap-test, tap-test-all, lint, supply-chain, security, secrets-scan]
     uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions: {}
     with:
