@@ -1,13 +1,15 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Pool routing is best-effort: when the pool is busy or unreachable, a routed job runs on
-# ubuntu-latest instead. ci-gate / verdict is the one check a ruleset should require.
+# Every Linux job runs on ubuntu-latest; tap-test runs on macos-latest (brew). ci-gate / verdict is
+# the one check a ruleset should require, on pull requests and in the merge queue.
 name: CI
 
 on:
   pull_request:
     # ready_for_review: ci-gate fails on a draft.
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   # Nightly: a full run, so new advisories and Scorecard results surface on an idle repository.
@@ -17,56 +19,52 @@ on:
 
 permissions: {}
 
-# A new push cancels the PR's older run. Runs on main are never cancelled.
+# A new push cancels the PR's older run. Other events never cancel: each run has its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}-{1}-{2}', github.event_name, github.sha, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
-      merge-queue: "false"
-      blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
-    secrets:
-      RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
+      merge-queue: "true"
 
   # The formulas arrive from the slopvac cargo-dist release. With no
   # formula yet, the job finds nothing to check and passes.
   tap-test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       kind: formula
+      # A pull request checks the changed formulas; the merge queue and every other event check them all.
+      changed-only: ${{ github.event_name == 'pull_request' }}
 
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
-    with:
-      runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       sarif: false
-      runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
       actions: read
@@ -76,7 +74,7 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
@@ -85,7 +83,7 @@ jobs:
   ci-gate:
     if: ${{ always() }}
     needs: [plan, tap-test, lint, supply-chain, security, secrets-scan]
-    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@51c40a2dbe3460dab1a023b5551ab0dbb2f9285b # v1.9.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions: {}
     with:
       needs: ${{ toJSON(needs) }}
