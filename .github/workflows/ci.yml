@@ -103,4 +103,6 @@ jobs:
       needs: ${{ toJSON(needs) }}
       # tap-test-all supersedes tap-test, so the plan marks tap-test selected only when tap-test-all is not.
       plan: ${{ format('{{"tap-test":{0},"tap-test-all":{1},"lint":{2},"supply-chain":{3},"security":{4},"secrets-scan":{5}}}', fromJSON(needs.plan.outputs.lanes)['tap-test'] && !fromJSON(needs.plan.outputs.lanes)['tap-test-all'], fromJSON(needs.plan.outputs.lanes)['tap-test-all'], fromJSON(needs.plan.outputs.lanes).lint, fromJSON(needs.plan.outputs.lanes)['supply-chain'], fromJSON(needs.plan.outputs.lanes).security, fromJSON(needs.plan.outputs.lanes)['secrets-scan']) }}
+      # The gate compares the planner's lane names with the plan keys above, so a lane missing from ci-gate's needs fails.
+      stages: ${{ needs.plan.outputs.stages }}
       planner: plan
