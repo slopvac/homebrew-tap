@@ -36,16 +36,17 @@ jobs:
   # formula yet, the job finds nothing to check and passes.
   tap-test:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] && !fromJSON(needs.plan.outputs.lanes)['tap-test-all'] }}
     uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       kind: formula
-      # A pull request checks the changed formulas; the merge queue and every other event check them all.
-      changed-only: ${{ github.event_name == 'pull_request' }}
+      # Runs only when tap-test-all does not: a pull request that changes formulas alone checks the changed ones.
+      changed-only: true
 
-  # A pull request that changes ci-lanes.yml or a workflow audits every formula, not only the changed ones.
+  # Supersedes tap-test: the lanes passed to ci-gate below clear tap-test whenever this lane is selected. It runs on a
+  # pull request that changes ci-lanes.yml or a workflow, and on every event that forces all lanes, and audits every formula.
   tap-test-all:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test-all'] }}
@@ -71,6 +72,8 @@ jobs:
       contents: read
     with:
       sarif: false
+      # A merge group with no matching audit input would otherwise be a no-op (v3 default auto); pull requests stay in auto.
+      mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
 
   security:
     needs: plan
@@ -98,5 +101,6 @@ jobs:
     permissions: {}
     with:
       needs: ${{ toJSON(needs) }}
-      plan: ${{ needs.plan.outputs.lanes }}
+      # tap-test-all supersedes tap-test, so the plan marks tap-test selected only when tap-test-all is not.
+      plan: ${{ format('{{"tap-test":{0},"tap-test-all":{1},"lint":{2},"supply-chain":{3},"security":{4},"secrets-scan":{5}}}', fromJSON(needs.plan.outputs.lanes)['tap-test'] && !fromJSON(needs.plan.outputs.lanes)['tap-test-all'], fromJSON(needs.plan.outputs.lanes)['tap-test-all'], fromJSON(needs.plan.outputs.lanes).lint, fromJSON(needs.plan.outputs.lanes)['supply-chain'], fromJSON(needs.plan.outputs.lanes).security, fromJSON(needs.plan.outputs.lanes)['secrets-scan']) }}
       planner: plan
