@@ -12,13 +12,14 @@ lanes:
     class: hosted
     paths: ["Formula/**/*.rb"]
   # A pull request that changes this file or a workflow changes how every formula is audited, so it audits
-  # all of them. This lane supersedes tap-test: ci.yml skips tap-test and clears it in the plan whenever
+  # all of them. Any path under .github/ counts, so a workflow added later is covered; only Renovate config
+  # and CodeQL, which the tap test does not read, are excluded. This lane supersedes tap-test: ci.yml skips tap-test and clears it in the plan whenever
   # this lane is selected, so no formula is audited twice. Forced events audit every formula here too.
   tap-test-all:
     class: hosted
-    paths: [".github/ci-lanes.yml", ".github/workflows/*.{yml,yaml}"]
+    paths: [".github/**", "!.github/renovate.json5", "!.github/workflows/codeql.yml"]
 # Setting force replaces v3's default (push, schedule and workflow_dispatch run every lane), so those
-# are listed again. A merge group runs every lane: the queue commit is what lands on main.
+# are listed again. The schedule trigger in ci.yml (nightly) runs both macOS lanes in full. A merge group runs every lane: the queue commit is what lands on main.
 force:
   push: all
   schedule: all
