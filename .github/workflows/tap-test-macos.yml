@@ -1,0 +1,45 @@
+# Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
+#
+# macOS runs of the tap test, kept out of ci.yml so the required ci-gate / verdict never waits on a hosted macOS queue.
+#   nightly:  schedule and workflow_dispatch. Report-only: no ruleset requires "tap-test-macos / nightly".
+#   release:  a pull request that the release bot opens (head branch ciwf/<name>-<version>, from publish-homebrew).
+#             Require "tap-test-macos / release" in the ruleset. The job is skipped, which counts as success, for
+#             every other pull request and for the merge queue.
+name: tap-test-macos
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('tap-test-macos-pr-{0}', github.event.pull_request.number) || format('tap-test-macos-{0}-{1}-{2}', github.event_name, github.sha, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  nightly:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
+    permissions:
+      contents: read
+    with:
+      kind: formula
+      changed-only: false
+      runs-on: macos-latest
+
+  release:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'ciwf/') }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
+    permissions:
+      contents: read
+    with:
+      kind: formula
+      changed-only: true
+      exact-head: "true"
+      runs-on: macos-latest
