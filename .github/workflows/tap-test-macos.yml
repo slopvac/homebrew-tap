@@ -25,7 +25,7 @@ concurrency:
 jobs:
   nightly:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@e88509901a94a20ed66b45d4e8c72f76304d3209 # v3.10.1
     permissions:
       contents: read
     with:
@@ -35,7 +35,7 @@ jobs:
 
   release:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'ciwf/') }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@e88509901a94a20ed66b45d4e8c72f76304d3209 # v3.10.1
     permissions:
       contents: read
     with:
