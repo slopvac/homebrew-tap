@@ -1,0 +1,109 @@
+---
+# Bespoke CI: no ci-workflows block sends a repository_dispatch to another
+# repository after a formula lands. Follow-up: move this into a shared block
+# in ci-workflows once a second tap needs it (platevault/homebrew-tap).
+#
+# After a formula bump reaches main through the merge queue, tell
+# slopvac/slopvac which release the tap now serves: a repository_dispatch of
+# type homebrew-tap-merged, with client_payload.tag = v<formula version>.
+# slopvac's release-smoke-homebrew.yml then installs that release from this
+# tap and checks `slopvac --version`.
+#
+# Only Formula/slopvac.rb counts, and only when its `version` line changed. A
+# formula that is new on main counts as changed.
+#
+# Token: the release App (sjorsr-release-bot), installed on the slopvac org.
+# It is minted for slopvac/slopvac only, with contents: write, the permission
+# a repository_dispatch needs, and it expires after an hour. No personal
+# token. The push to main runs only code that already passed the merge queue.
+name: formula-merged
+
+"on":
+  push:
+    branches: [main]
+    paths: ["Formula/slopvac.rb"]
+
+permissions: {}
+
+concurrency:
+  group: formula-merged-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: tell slopvac
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A merge group can move main by several commits, so `before`
+          # can sit deeper than one parent.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the released version
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FORMULA: Formula/slopvac.rb
+        run: |
+          set -euo pipefail
+          re='^[[:space:]]*version[[:space:]]+"([^"]+)"'
+          version_at() {
+            # A new formula has no path at BEFORE: an empty version.
+            { git show "$1:$FORMULA" 2>/dev/null || true; } \
+              | sed -n -E "/$re/{s/$re.*/\\1/p;q;}"
+          }
+          zero=0000000000000000000000000000000000000000
+          new=$(version_at "$AFTER")
+          old=""
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ]; then
+            old=$(version_at "$BEFORE")
+          fi
+          if [ -z "$new" ]; then
+            echo "::error::$FORMULA at $AFTER has no version line"
+            exit 1
+          fi
+          if ! [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$FORMULA version '$new' is not X.Y.Z"
+            exit 1
+          fi
+          if [ "$new" = "$old" ]; then
+            echo "::notice::$FORMULA still says $new; nothing to send"
+            echo "send=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::notice::$FORMULA moved from ${old:-nothing} to $new"
+          {
+            echo "send=true"
+            echo "tag=v$new"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Mint a token for slopvac/slopvac
+        if: steps.version.outputs.send == 'true'
+        id: token
+        # Renovate reads the version comment on the uses line: keep it whole.
+        # yamllint disable-line rule:line-length
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: slopvac
+          repositories: slopvac
+          permission-contents: write
+
+      - name: Send homebrew-tap-merged
+        if: steps.version.outputs.send == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api --method POST repos/slopvac/slopvac/dispatches \
+            -f event_type=homebrew-tap-merged \
+            -f "client_payload[tag]=$TAG"
+          echo "::notice::sent homebrew-tap-merged, tag $TAG, to slopvac"
