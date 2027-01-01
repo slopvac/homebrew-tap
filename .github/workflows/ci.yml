@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
     with:
@@ -38,7 +38,7 @@ jobs:
   tap-test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] && !fromJSON(needs.plan.outputs.lanes)['tap-test-all'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
     with:
@@ -52,7 +52,7 @@ jobs:
   tap-test-all:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test-all'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
     with:
@@ -63,14 +63,14 @@ jobs:
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
 
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
     with:
@@ -81,7 +81,7 @@ jobs:
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
       actions: read
@@ -91,7 +91,7 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
     with:
@@ -100,7 +100,7 @@ jobs:
   ci-gate:
     if: ${{ always() }}
     needs: [plan, tap-test, tap-test-all, lint, supply-chain, security, secrets-scan]
-    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@e1598675507374df686fbfb61680cb5abe72acad # v3.14.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions: {}
     with:
       needs: ${{ toJSON(needs) }}
